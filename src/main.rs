@@ -835,6 +835,10 @@ impl eframe::App for App {
         self.was_running = running;
 
         let side = if ctx.screen_rect().width() < NARROW { 16 } else { 28 };
+        // Footer cố định ở đáy, luôn hiện kể cả khi nội dung phải cuộn.
+        egui::TopBottomPanel::bottom("footer").frame(Frame::new().fill(ui::BG).inner_margin(Margin::symmetric(8, 6))).show_separator_line(false).show(ctx, |ui| {
+            ui.vertical_centered(|ui| ui.label(ui::muted("© 2026 KimiseVN · MIT License", 11.0)));
+        });
         egui::CentralPanel::default().frame(Frame::new().fill(ui::BG).inner_margin(Margin::symmetric(side, 16))).show(ctx, |ui| {
             // Cuộn chỉ là dự phòng khi cửa sổ quá nhỏ; ở kích thước mặc định mọi thứ vừa khít.
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -885,7 +889,7 @@ fn main() -> eframe::Result {
     core::cleanup_legacy_boot_task();
 
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon256.png")).ok();
-    let mut viewport = egui::ViewportBuilder::default().with_inner_size([1180.0, 820.0]).with_min_inner_size([560.0, 520.0]);
+    let mut viewport = egui::ViewportBuilder::default().with_inner_size([1180.0, 850.0]).with_min_inner_size([560.0, 520.0]);
     if let Some(i) = &icon {
         viewport = viewport.with_icon(Arc::new(i.clone()));
     }
