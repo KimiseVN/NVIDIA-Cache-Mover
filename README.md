@@ -23,6 +23,7 @@ Because the original path never changes, every app — present or installed in t
 ## Features
 
 - **Detects** the NVIDIA caches present on your PC: `DXCache`, `GLCache`, `ComputeCache`, `D3DSCache`, `NGX (DLSS)`, legacy `NV_Cache`, driver `Downloader` and the extracted `C:\NVIDIA` folder.
+- **"Admin required" badge** on every folder that needs Administrator rights (e.g. `NGX`, `Downloader`, `NV_Cache` under `ProgramData`); those are locked until the app runs elevated.
 - **Per-folder status** shown on each card: Not moved · Moved · Destination unreachable · Source missing · Waiting for restart.
 - **Progress bar on top** with bytes, files, speed and ETA, plus a live log.
 - **Drive picker** with free/total space; checks there is enough room (+1 GB margin) and that the target is on a different drive.
@@ -97,6 +98,7 @@ Vì đường dẫn không đổi nên mọi ứng dụng tự động dùng ổ
 ### Tính năng
 
 - Tự phát hiện cache NVIDIA: `DXCache`, `GLCache`, `ComputeCache`, `D3DSCache`, `NGX (DLSS)`, `NV_Cache` cũ, `Downloader`, `C:\NVIDIA`.
+- Thẻ **"Cần quyền Admin"** trên các thư mục cần quyền Administrator (vd. `NGX`, `Downloader`, `NV_Cache` trong `ProgramData`).
 - Trạng thái từng thư mục: Chưa di chuyển · Đã chuyển · Đích không truy cập được · Không còn thư mục gốc · Chờ khởi động lại.
 - Thanh tiến trình trên cùng: dung lượng, số file, tốc độ, thời gian còn lại, log trực tiếp.
 - Chọn ổ đích kèm dung lượng trống; kiểm tra đủ chỗ và khác ổ với nguồn.
@@ -116,6 +118,14 @@ Windows 10/11, ổ NTFS, ổ đích là ổ cứng cố định khác ổ nguồ
 cargo build --release
 cargo test
 ```
+
+## Support / Donate
+
+If this tool freed up your system drive, you can support its development:
+
+[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/akim86)
+
+**Ủng hộ tác giả (Donate):** nếu công cụ hữu ích với bạn, bạn có thể ủng hộ qua [ko-fi.com/akim86](https://ko-fi.com/akim86). Cảm ơn bạn!
 
 ## License
 

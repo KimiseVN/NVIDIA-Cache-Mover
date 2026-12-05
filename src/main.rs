@@ -593,7 +593,9 @@ impl App {
                                     ui::check_box(ui, &mut r.selected, eligible && !busy, &v.label);
                                     ui.label(ui::semibold(&v.label, 14.0));
                                     if r.t.needs_admin {
-                                        ui.label(RichText::new("Admin").size(10.0).color(WARNING));
+                                        Frame::new().stroke(Stroke::new(1.0, WARNING.gamma_multiply(0.6))).corner_radius(4).inner_margin(Margin::symmetric(5, 1)).show(ui, |ui| {
+                                            ui.label(RichText::new(lang.t("Admin required", "Cần quyền Admin")).size(10.0).color(WARNING));
+                                        });
                                     }
                                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                         ui.label(RichText::new(&v.status).size(12.0).color(v.color).strong());

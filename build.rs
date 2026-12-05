@@ -6,6 +6,8 @@ fn main() {
         res.set_icon("assets/app.ico");
         res.set("ProductName", "NVIDIA Cache Mover");
         res.set("FileDescription", "NVIDIA Cache Mover");
+        res.set("OriginalFilename", "NVIDIA Cache Mover.exe");
+        res.set("InternalName", "NVIDIA Cache Mover");
         res.compile().expect("không nhúng được icon vào exe");
     }
     println!("cargo:rerun-if-changed=assets/app.ico");

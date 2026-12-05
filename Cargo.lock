@@ -1817,7 +1817,7 @@ dependencies = [
 
 [[package]]
 name = "nvidia_cache_mover"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "eframe",
  "junction",
