@@ -4,7 +4,7 @@
 
 Move the huge NVIDIA shader / DLSS caches off your system drive (C:) to another drive — **without breaking any app**, including apps you install later. A small native Windows GUI written in Rust.
 
-![NVIDIA Cache Mover](docs/screenshots/main-en.png)
+![NVIDIA Cache Mover demo](docs/demo.gif)
 
 ## Why
 
@@ -42,6 +42,17 @@ Because the original path never changes, every app — present or installed in t
 ![Delete confirmation](docs/screenshots/delete-dialog.png)
 
 *(Screenshots use demo data; the app never touches real files in that mode.)*
+
+## Download & first run
+
+1. Download **NVIDIA Cache Mover.exe** (or the zip) from the [latest release](https://github.com/KimiseVN/NVIDIA-Cache-Mover/releases/latest). It is a single portable file — no installer.
+2. *(Optional)* verify it against `SHA256.txt` in the release:
+   ```powershell
+   Get-FileHash .\NVIDIA-Cache-Mover.exe -Algorithm SHA256
+   ```
+3. Run it. For the `ProgramData` folders (marked **Admin required**) press **Run as Administrator** in the app.
+
+> **Windows SmartScreen warning?** The exe is not code-signed yet (certificates are paid), so Windows may show *"Windows protected your PC"* on first run. Click **More info → Run anyway**. The tool is fully open source — you can read every line in this repo or build it yourself (see below). It contains no network code, and it only touches the NVIDIA cache folders listed above.
 
 ## Requirements
 
@@ -107,6 +118,10 @@ Vì đường dẫn không đổi nên mọi ứng dụng tự động dùng ổ
 - Xử lý file bị khoá: bỏ qua và báo cáo; lỗi ở bước nào cũng tự khôi phục, thư mục gốc không bị hỏng.
 - **Hoàn tất khi khởi động lại** cho thư mục Windows không cho đổi tên khi đang đăng nhập (vd. `DXCache`): chép sẵn, rồi hoàn tất ở giai đoạn boot sớm nhất. *(Hãy Restart, không dùng Shut down nếu bật Fast Startup.)*
 - Giao diện co giãn, hỗ trợ DPI scaling của Windows.
+
+### Tải về & chạy lần đầu
+
+Tải **NVIDIA Cache Mover.exe** (hoặc file zip) ở [bản phát hành mới nhất](https://github.com/KimiseVN/NVIDIA-Cache-Mover/releases/latest) — 1 file chạy ngay, không cần cài đặt. Nếu Windows SmartScreen hiện *"Windows protected your PC"* (do exe chưa ký số), chọn **More info → Run anyway**. Mã nguồn mở hoàn toàn, bạn có thể tự đọc hoặc tự build.
 
 ### Yêu cầu
 

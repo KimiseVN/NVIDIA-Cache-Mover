@@ -49,6 +49,8 @@ struct App {
     demo: bool,
     #[cfg(debug_assertions)]
     demo_ppp: Option<f32>,
+    #[cfg(debug_assertions)]
+    demo_anim: Option<Instant>,
 }
 
 struct Unsynced {
@@ -105,6 +107,8 @@ impl App {
             demo: false,
             #[cfg(debug_assertions)]
             demo_ppp: None,
+            #[cfg(debug_assertions)]
+            demo_anim: None,
         };
         #[cfg(debug_assertions)]
         if std::env::var_os("NCM_DEMO").is_some() {
@@ -133,7 +137,7 @@ impl App {
         self.dest = "D:\\NVIDIA_Cache".into();
         self.elevated = mode != "noadmin";
         self.rows = vec![
-            Row { t: mk("DXCache", "DXCache", "Shader cache DirectX (game)", "C:\\Demo\\Users\\someone\\AppData\\Local\\NVIDIA\\DXCache", false), selected: mode == "ready", status: if mode == "ready" { Status { link: Link::NotMoved, old_exists: false } } else { moved("D:\\NVIDIA_Cache\\DXCache", true) } },
+            Row { t: mk("DXCache", "DXCache", "Shader cache DirectX (game)", "C:\\Demo\\Users\\someone\\AppData\\Local\\NVIDIA\\DXCache", false), selected: mode == "ready" || mode == "anim", status: if mode == "ready" || mode == "anim" { Status { link: Link::NotMoved, old_exists: false } } else { moved("D:\\NVIDIA_Cache\\DXCache", true) } },
             Row { t: mk("GLCache", "GLCache", "Shader cache OpenGL / Vulkan", "C:\\Demo\\Users\\someone\\AppData\\Local\\NVIDIA\\GLCache", false), selected: false, status: moved("D:\\NVIDIA_Cache\\GLCache", false) },
             Row { t: mk("ComputeCache", "ComputeCache", "Cache CUDA / compute", "C:\\Demo\\Users\\someone\\AppData\\Roaming\\NVIDIA\\ComputeCache", false), selected: false, status: Status { link: Link::Moved { dest: PathBuf::from("D:\\NVIDIA_Cache\\ComputeCache"), dest_ok: false }, old_exists: false } },
             Row { t: mk("D3DSCache", "D3DSCache", "Shader cache DirectX của Windows (GPU NVIDIA dùng chung)", "C:\\Demo\\Users\\someone\\AppData\\Local\\D3DSCache", false), selected: false, status: Status { link: Link::Missing, old_exists: false } },
@@ -166,7 +170,55 @@ impl App {
         if let Some(p) = std::env::var("NCM_PPP").ok().and_then(|v| v.parse::<f32>().ok()) {
             self.demo_ppp = Some(p);
         }
+        if mode == "anim" {
+            self.demo_anim = Some(Instant::now());
+        }
         self.demo = true;
+    }
+
+    /// Chỉ bản debug: hoạt ảnh tiến trình giả (để quay GIF minh hoạ), không chạm file thật.
+    #[cfg(debug_assertions)]
+    fn demo_tick(&mut self, ctx: &egui::Context) {
+        let Some(t0) = self.demo_anim else { return };
+        ctx.request_repaint();
+        let t = t0.elapsed().as_secs_f32() - 4.0; // 4 s đứng yên trước khi chạy
+        let sh = &self.shared;
+        let total = 75_000_000_000u64;
+        if t <= 0.0 {
+            sh.bytes_total.store(0, Ordering::SeqCst);
+            sh.bytes_done.store(0, Ordering::SeqCst);
+            sh.files_total.store(0, Ordering::SeqCst);
+            sh.files_done.store(0, Ordering::SeqCst);
+            sh.log.lock().unwrap().clear();
+            sh.stage.lock().unwrap().clear();
+            return;
+        }
+        let frac = (t / 8.0).min(1.0);
+        sh.bytes_total.store(total, Ordering::SeqCst);
+        sh.bytes_done.store((total as f32 * frac) as u64, Ordering::SeqCst);
+        sh.files_total.store(684, Ordering::SeqCst);
+        sh.files_done.store((684.0 * frac) as u64, Ordering::SeqCst);
+        self.started = Some(Instant::now() - Duration::from_secs_f32(t * 14.0)); // tốc độ hiển thị thực tế (~600 MB/s)
+        let stage = match t {
+            t if t < 0.6 => "Đang quét thư mục nguồn …",
+            t if t < 6.0 => "Đang sao chép DXCache …",
+            t if t < 6.8 => "Kiểm tra DXCache …",
+            t if t < 8.0 => "Tạo liên kết DXCache …",
+            _ => "Hoàn tất",
+        };
+        *sh.stage.lock().unwrap() = stage.into();
+        let lines = [
+            (2.0, "Bỏ qua (đang bị khoá): 7f3a91c2.nvph"),
+            (6.0, r"✔ DXCache đã chép sẵn sang D:\NVIDIA_Cache\DXCache"),
+            (7.4, r"✔ C:\Demo\Users\someone\AppData\Local\NVIDIA\DXCache → D:\NVIDIA_Cache\DXCache"),
+        ];
+        *sh.log.lock().unwrap() = lines.iter().filter(|(at, _)| t >= *at).map(|(_, l)| l.to_string()).collect();
+        if t >= 8.0 {
+            if let Some(r) = self.rows.iter_mut().find(|r| r.t.id == "DXCache") {
+                r.selected = false;
+                r.status = Status { link: Link::Moved { dest: PathBuf::from(r"D:\NVIDIA_Cache\DXCache"), dest_ok: true }, old_exists: true };
+            }
+        }
     }
 
     /// Đọc lại danh sách + trạng thái, quét dung lượng ở luồng nền.
@@ -827,6 +879,8 @@ impl eframe::App for App {
         if let Some(p) = self.demo_ppp {
             ctx.set_pixels_per_point(p);
         }
+        #[cfg(debug_assertions)]
+        self.demo_tick(ctx);
         let running = self.running();
         if running {
             ctx.request_repaint_after(Duration::from_millis(100));
