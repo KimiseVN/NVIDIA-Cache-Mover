@@ -1,0 +1,31 @@
+[package]
+name = "nvidia_cache_mover"
+version = "0.1.0"
+edition = "2021"
+description = "Di chuyển cache NVIDIA khỏi ổ C sang ổ khác bằng directory junction"
+
+# Crate độc lập, không thuộc workspace zeroclaw ở thư mục cha.
+[workspace]
+
+[dependencies]
+eframe = "0.32.3"
+junction = "2.1.0"
+rfd = "0.17.2"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Threading",
+    "Win32_Storage_FileSystem",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+[build-dependencies]
+winresource = "0.1"
