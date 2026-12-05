@@ -57,17 +57,6 @@ cargo test                     # unit tests for the core logic
 
 Requires the Rust toolchain (MSVC). The exe icon is embedded by `build.rs` (needs the Windows SDK `rc.exe`).
 
-### Microsoft Store package (MSIX)
-
-```powershell
-powershell -File packaging\package_msix.ps1 `
-  -IdentityName "<Partner Center identity name>" `
-  -Publisher "CN=<Partner Center publisher id>" `
-  -PublisherDisplay "<your publisher name>"
-```
-
-Produces `target\msix\out\*.msix` and `*.msixupload`. Note that the manifest requests the restricted capabilities `runFullTrust`, `allowElevation` and `unvirtualizedResources`, which Store certification asks you to justify.
-
 ## Safety notes
 
 - Nothing is deleted automatically. Deleting the old copy is an explicit, confirmed action.
@@ -82,7 +71,6 @@ Produces `target\msix\out\*.msix` and `*.msixupload`. Note that the manifest req
 | `src/ui.rs` | Theme and custom egui components |
 | `src/i18n.rs` | EN/VI translation of core messages |
 | `src/main.rs` | Application state and screens |
-| `packaging/` | MSIX manifest, assets and packaging script |
 
 Built with [egui/eframe](https://github.com/emilk/egui).
 
