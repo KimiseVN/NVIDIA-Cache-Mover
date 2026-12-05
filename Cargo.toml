@@ -2,6 +2,7 @@
 name = "nvidia_cache_mover"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 description = "Di chuyển cache NVIDIA khỏi ổ C sang ổ khác bằng directory junction"
 
 # Crate độc lập, không thuộc workspace zeroclaw ở thư mục cha.

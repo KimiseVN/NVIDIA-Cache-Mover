@@ -128,3 +128,7 @@ Windows 10/11, ổ NTFS, ổ đích là ổ cứng cố định khác ổ nguồ
 cargo build --release
 cargo test
 ```
+
+## License
+
+[MIT](LICENSE)
