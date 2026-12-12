@@ -49,6 +49,8 @@ struct App {
     restart_prompt: bool,
     /// Người dùng đã tick "đã lưu công việc" (mở khoá nút Restart now).
     restart_saved: bool,
+    /// Hộp Donate (chỉ mở khi người dùng bấm nút ở footer).
+    donate_open: bool,
     /// Các mục đang chờ hoàn tất ở lần khởi động tới.
     pending_boot: Option<Vec<String>>,
     /// Kết quả kiểm tra file thiếu khi mở hộp xoá: None = đang kiểm tra.
@@ -111,6 +113,7 @@ impl App {
             confirm_restore: false,
             restart_prompt: false,
             restart_saved: false,
+            donate_open: false,
             pending_boot: None,
             unsynced: Default::default(),
             started: None,
@@ -187,6 +190,9 @@ impl App {
             self.restart_prompt = true;
             self.restart_saved = mode == "restartchk";
             self.pending_boot = Some(vec!["DXCache".to_string(), "GLCache".to_string()]);
+        }
+        if mode == "donate" {
+            self.donate_open = true;
         }
         if mode == "anim" {
             self.demo_anim = Some(Instant::now());
@@ -859,6 +865,37 @@ impl App {
         });
     }
 
+    /// Hộp Donate: chỉ mở khi người dùng chủ động bấm; nút mở Ko-fi bằng trình duyệt ngoài, không mở khoá gì.
+    fn ui_donate(&mut self, ctx: &egui::Context) {
+        if !self.donate_open {
+            return;
+        }
+        let lang = self.lang;
+        dialog(ctx, lang.t("Support NVIDIA Cache Mover", "Ủng hộ NVIDIA Cache Mover")).show(ctx, |ui| {
+            ui.label(lang.t(
+                "NVIDIA Cache Mover is free and open source. If it saved you time or disk space, you can support its development with a voluntary donation on Ko-fi.",
+                "NVIDIA Cache Mover miễn phí và mã nguồn mở. Nếu app giúp bạn tiết kiệm thời gian hoặc dung lượng ổ đĩa, bạn có thể ủng hộ tác giả bằng một khoản donate tự nguyện trên Ko-fi.",
+            ));
+            ui.label(ui::muted(lang.t("Donating is optional and does not unlock anything. The page opens in your web browser.", "Donate hoàn toàn tự nguyện và không mở khoá thêm gì. Trang sẽ mở trong trình duyệt web của bạn."), 12.0));
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                if ui::button(ui, Kind::Primary, Icon::None, lang.t("Open Ko-fi", "Mở Ko-fi"), true, false, false).clicked() {
+                    self.donate_open = false;
+                    #[cfg(debug_assertions)]
+                    if self.demo {
+                        return;
+                    }
+                    if let Err(e) = core::open_url("https://ko-fi.com/akim86") {
+                        self.shared.log(format!("✘ {e}"));
+                    }
+                }
+                if ui::button(ui, Kind::Secondary, Icon::None, lang.t("Close", "Đóng"), true, false, false).clicked() {
+                    self.donate_open = false;
+                }
+            });
+        });
+    }
+
     fn ui_confirm_delete(&mut self, ctx: &egui::Context) {
         if !self.confirm_delete {
             return;
@@ -979,7 +1016,14 @@ impl eframe::App for App {
         let side = if ctx.screen_rect().width() < NARROW { 16 } else { 28 };
         // Footer cố định ở đáy, luôn hiện kể cả khi nội dung phải cuộn.
         egui::TopBottomPanel::bottom("footer").frame(Frame::new().fill(ui::BG).inner_margin(Margin::symmetric(8, 6))).show_separator_line(false).show(ctx, |ui| {
-            ui.vertical_centered(|ui| ui.label(ui::muted("© 2026 KimiseVN · MIT License", 11.0)));
+            ui.horizontal(|ui| {
+                ui.label(ui::muted("© 2026 KimiseVN · MIT License", 11.0));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui::button(ui, Kind::Secondary, Icon::None, self.lang.t("Donate", "Ủng hộ"), true, false, false).clicked() {
+                        self.donate_open = true;
+                    }
+                });
+            });
         });
         egui::CentralPanel::default().frame(Frame::new().fill(ui::BG).inner_margin(Margin::symmetric(side, 16))).show(ctx, |ui| {
             // Cuộn chỉ là dự phòng khi cửa sổ quá nhỏ; ở kích thước mặc định mọi thứ vừa khít.
@@ -1020,6 +1064,7 @@ impl eframe::App for App {
         self.ui_confirm_delete(ctx);
         self.ui_confirm_restore(ctx);
         self.ui_restart_prompt(ctx);
+        self.ui_donate(ctx);
     }
 }
 

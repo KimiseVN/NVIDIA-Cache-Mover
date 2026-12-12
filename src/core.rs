@@ -614,6 +614,11 @@ pub fn reboot_ops_registered(marker: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// Mở URL bằng trình duyệt mặc định (không thu thập/gửi dữ liệu nào từ app).
+pub fn open_url(url: &str) -> io::Result<()> {
+    hidden("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn().map(|_| ())
+}
+
 fn hidden(cmd: &str) -> std::process::Command {
     use std::os::windows::process::CommandExt;
     let mut c = std::process::Command::new(cmd);
