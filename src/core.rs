@@ -130,6 +130,8 @@ pub fn status(t: &Target) -> Status {
 pub struct Shared {
     pub cancel: AtomicBool,
     pub running: AtomicBool,
+    /// Đặt true khi "Hoàn tất khi khởi động lại" đã đăng ký xong và xác nhận (có thể RESTART ngay).
+    pub boot_ready: AtomicBool,
     pub bytes_done: AtomicU64,
     pub bytes_total: AtomicU64,
     pub files_done: AtomicU64,
@@ -141,6 +143,7 @@ pub struct Shared {
 impl Shared {
     pub fn reset(&self) {
         self.cancel.store(false, Ordering::SeqCst);
+        self.boot_ready.store(false, Ordering::SeqCst);
         for a in [&self.bytes_done, &self.bytes_total, &self.files_done, &self.files_total] {
             a.store(0, Ordering::SeqCst);
         }
@@ -729,6 +732,7 @@ pub fn run_prepare_boot(targets: Vec<Target>, dest_root: PathBuf, sh: &Shared) {
     }
     if reboot_ops_registered(".cm_new") {
         sh.log("✔ Đã xác nhận trong registry + tạo tác vụ. Hãy RESTART máy (không phải Shut down).");
+        sh.boot_ready.store(true, Ordering::SeqCst);
     } else {
         sh.log("⚠ Không thấy mục đăng ký trong registry — kết quả chưa chắc chắn.");
     }
@@ -982,6 +986,11 @@ pub fn is_elevated() -> bool {
         CloseHandle(token);
         ok != 0 && elev.TokenIsElevated != 0
     }
+}
+
+/// Khởi động lại máy NGAY, ép đóng mọi ứng dụng (không hỏi lưu). Cần quyền Administrator.
+pub fn restart_now() -> io::Result<()> {
+    run_ok(hidden("shutdown").args(["/r", "/f", "/t", "0"]), "shutdown")
 }
 
 /// Mở lại chính ứng dụng với quyền Administrator (hiện hộp thoại UAC).

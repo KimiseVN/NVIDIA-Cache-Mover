@@ -27,6 +27,13 @@ struct Row {
     status: Status,
 }
 
+impl Row {
+    /// Đã chuyển xong, liên kết hoạt động và đủ quyền → có thể chọn để hoàn tác.
+    fn can_rollback(&self, elevated: bool) -> bool {
+        matches!(self.status.link, Link::Moved { dest_ok: true, .. }) && (!self.t.needs_admin || elevated)
+    }
+}
+
 struct App {
     rows: Vec<Row>,
     sizes: Sizes,
@@ -38,6 +45,10 @@ struct App {
     lang: Lang,
     confirm_delete: bool,
     confirm_restore: bool,
+    /// Hộp hỏi khởi động lại sau khi "Hoàn tất khi khởi động lại" chạy xong.
+    restart_prompt: bool,
+    /// Người dùng đã tick "đã lưu công việc" (mở khoá nút Restart now).
+    restart_saved: bool,
     /// Các mục đang chờ hoàn tất ở lần khởi động tới.
     pending_boot: Option<Vec<String>>,
     /// Kết quả kiểm tra file thiếu khi mở hộp xoá: None = đang kiểm tra.
@@ -98,6 +109,8 @@ impl App {
             lang: Lang::En,
             confirm_delete: false,
             confirm_restore: false,
+            restart_prompt: false,
+            restart_saved: false,
             pending_boot: None,
             unsynced: Default::default(),
             started: None,
@@ -138,7 +151,7 @@ impl App {
         self.elevated = mode != "noadmin";
         self.rows = vec![
             Row { t: mk("DXCache", "DXCache", "Shader cache DirectX (game)", "C:\\Demo\\Users\\someone\\AppData\\Local\\NVIDIA\\DXCache", false), selected: mode == "ready" || mode == "anim", status: if mode == "ready" || mode == "anim" { Status { link: Link::NotMoved, old_exists: false } } else { moved("D:\\NVIDIA_Cache\\DXCache", true) } },
-            Row { t: mk("GLCache", "GLCache", "Shader cache OpenGL / Vulkan", "C:\\Demo\\Users\\someone\\AppData\\Local\\NVIDIA\\GLCache", false), selected: false, status: moved("D:\\NVIDIA_Cache\\GLCache", false) },
+            Row { t: mk("GLCache", "GLCache", "Shader cache OpenGL / Vulkan", "C:\\Demo\\Users\\someone\\AppData\\Local\\NVIDIA\\GLCache", false), selected: mode == "rb" || mode == "restore", status: moved("D:\\NVIDIA_Cache\\GLCache", false) },
             Row { t: mk("ComputeCache", "ComputeCache", "Cache CUDA / compute", "C:\\Demo\\Users\\someone\\AppData\\Roaming\\NVIDIA\\ComputeCache", false), selected: false, status: Status { link: Link::Moved { dest: PathBuf::from("D:\\NVIDIA_Cache\\ComputeCache"), dest_ok: false }, old_exists: false } },
             Row { t: mk("D3DSCache", "D3DSCache", "Shader cache DirectX của Windows (GPU NVIDIA dùng chung)", "C:\\Demo\\Users\\someone\\AppData\\Local\\D3DSCache", false), selected: false, status: Status { link: Link::Missing, old_exists: false } },
             Row { t: mk("NGX", "NGX (DLSS)", "Model DLSS / NGX đã tải", "C:\\Demo\\ProgramData\\NVIDIA\\NGX", true), selected: false, status: Status { link: Link::NotMoved, old_exists: false } },
@@ -169,6 +182,11 @@ impl App {
         self.started = Some(Instant::now() - Duration::from_secs(60));
         if let Some(p) = std::env::var("NCM_PPP").ok().and_then(|v| v.parse::<f32>().ok()) {
             self.demo_ppp = Some(p);
+        }
+        if mode == "restartdlg" || mode == "restartchk" {
+            self.restart_prompt = true;
+            self.restart_saved = mode == "restartchk";
+            self.pending_boot = Some(vec!["DXCache".to_string(), "GLCache".to_string()]);
         }
         if mode == "anim" {
             self.demo_anim = Some(Instant::now());
@@ -223,13 +241,22 @@ impl App {
 
     /// Đọc lại danh sách + trạng thái, quét dung lượng ở luồng nền.
     fn refresh(&mut self) {
-        let old_sel: HashMap<&str, bool> = self.rows.iter().map(|r| (r.t.id, r.selected)).collect();
+        // id -> (đang chọn, lúc đó có thể hoàn tác?)
+        let old_sel: HashMap<&str, (bool, bool)> = self.rows.iter().map(|r| (r.t.id, (r.selected, r.can_rollback(self.elevated)))).collect();
         self.rows = core::known_targets()
             .into_iter()
             .map(|t| {
                 let status = core::status(&t);
-                let eligible = matches!(status.link, Link::NotMoved) && (!t.needs_admin || self.elevated);
-                let selected = eligible && old_sel.get(t.id).copied().unwrap_or(true);
+                let admin_ok = !t.needs_admin || self.elevated;
+                let prev = old_sel.get(t.id).copied();
+                let selected = if matches!(status.link, Link::NotMoved) {
+                    admin_ok && prev.map(|p| p.0).unwrap_or(true)
+                } else if matches!(status.link, Link::Moved { dest_ok: true, .. }) {
+                    // Hoàn tác là thao tác chủ động: chỉ giữ lại nếu trước đó đã được tick ở trạng thái "đã chuyển".
+                    admin_ok && prev.is_some_and(|p| p.0 && p.1)
+                } else {
+                    false
+                };
                 Row { t, selected, status }
             })
             .collect();
@@ -268,8 +295,22 @@ impl App {
         self.shared.running.load(Ordering::SeqCst)
     }
 
+    /// Có tác vụ đang chạy (kể cả hoạt ảnh demo) — dùng để quyết định hiển thị tốc độ.
+    fn job_active(&self) -> bool {
+        #[cfg(debug_assertions)]
+        if let Some(t0) = self.demo_anim {
+            return t0.elapsed().as_secs_f32() - 4.0 < 8.0;
+        }
+        self.running()
+    }
+
     fn size_of(&self, id: &str) -> Option<(u64, u64)> {
         self.sizes.lock().unwrap().get(id).copied()
+    }
+
+    /// Các mục đã chuyển được tick để hoàn tác.
+    fn rollback_rows(&self) -> impl Iterator<Item = &Row> {
+        self.rows.iter().filter(|r| r.selected && r.can_rollback(self.elevated))
     }
 
     fn selected_rows(&self) -> impl Iterator<Item = &Row> {
@@ -360,7 +401,7 @@ impl App {
     }
 
     fn start_restore(&mut self) {
-        let targets: Vec<Target> = self.rows.iter().filter(|r| core::can_restore(&r.t) && (!r.t.needs_admin || self.elevated)).map(|r| r.t.clone()).collect();
+        let targets: Vec<Target> = self.rollback_rows().filter(|r| core::can_restore(&r.t)).map(|r| r.t.clone()).collect();
         self.spawn_job(move |sh| core::run_restore(targets, sh));
     }
 
@@ -491,6 +532,7 @@ impl App {
     /// Tiến trình đặt trên cùng: tên giai đoạn, %, thanh, số liệu và log gọn.
     fn ui_progress(&mut self, ui: &mut egui::Ui) {
         let lang = self.lang;
+        let active = self.job_active();
         let sh = &self.shared;
         let (done, total) = (sh.bytes_done.load(Ordering::Relaxed), sh.bytes_total.load(Ordering::Relaxed));
         let (fdone, ftotal) = (sh.files_done.load(Ordering::Relaxed), sh.files_total.load(Ordering::Relaxed));
@@ -498,7 +540,8 @@ impl App {
         let stage = core_text(lang, &sh.stage.lock().unwrap());
         let elapsed = self.started.map(|s| s.elapsed().as_secs_f64()).unwrap_or(0.0);
         let detail = if total > 0 || ftotal > 0 {
-            let speed = if elapsed > 1.0 { done as f64 / elapsed } else { 0.0 };
+            // Xong/đang nghỉ thì tốc độ về 0 (không tính tiếp theo thời gian trôi).
+            let speed = if active && elapsed > 1.0 { done as f64 / elapsed } else { 0.0 };
             let eta = if speed > 0.0 && total > done { format!(" · {} ~{}", lang.t("remaining", "còn"), fmt_secs(lang, ((total - done) as f64 / speed) as u64)) } else { String::new() };
             format!("{} / {}  ·  {fdone}/{ftotal} {}  ·  {}/s{eta}", human(done), human(total), lang.t("files", "file"), human(speed as u64))
         } else {
@@ -631,7 +674,7 @@ impl App {
                     for &i in chunk {
                         let v = &views[i];
                         let r = &mut self.rows[i];
-                        let eligible = matches!(r.status.link, Link::NotMoved) && (!r.t.needs_admin || elevated);
+                        let eligible = (matches!(r.status.link, Link::NotMoved) && (!r.t.needs_admin || elevated)) || r.can_rollback(elevated);
                         if !eligible {
                             r.selected = false;
                         }
@@ -691,7 +734,7 @@ impl App {
         let deletable: Vec<&Row> = self.rows.iter().filter(|r| core::can_delete_old(&r.t)).collect();
         let del_bytes: u64 = deletable.iter().filter_map(|r| self.size_of(r.t.id)).map(|s| s.1).sum();
         let del_count = deletable.len();
-        let restorable = self.rows.iter().filter(|r| core::can_restore(&r.t) && (!r.t.needs_admin || self.elevated)).count();
+        let restorable = self.rollback_rows().count();
 
         ui::card(ui, |ui| {
             ui.label(ui::semibold(lang.t("Actions", "Thực hiện"), 15.0));
@@ -715,7 +758,7 @@ impl App {
             if ui::button(ui, Kind::Danger, Icon::Trash, &del_label, !busy && del_count > 0, true, false).clicked() {
                 self.open_delete_dialog();
             }
-            if ui::button(ui, Kind::Secondary, Icon::Undo, lang.t("Roll back to C:", "Hoàn tác về ổ C"), !busy && restorable > 0, true, false).clicked() {
+            if ui::button(ui, Kind::Secondary, Icon::Undo, lang.t("Roll back selected to C:", "Hoàn tác mục đã chọn về ổ C"), !busy && restorable > 0, true, false).clicked() {
                 self.confirm_restore = true;
             }
             if busy && ui::button(ui, Kind::Danger, Icon::Stop, lang.t("Cancel", "Huỷ"), true, true, false).clicked() {
@@ -754,7 +797,7 @@ impl App {
         let rows: Vec<String> = self
             .rows
             .iter()
-            .filter(|r| core::can_restore(&r.t) && (!r.t.needs_admin || self.elevated))
+            .filter(|r| r.selected && core::can_restore(&r.t) && r.can_rollback(self.elevated))
             .map(|r| format!("• {} ({})", core_text(lang, r.t.label), r.t.path.display()))
             .collect();
         dialog(ctx, lang.t("Confirm rollback", "Xác nhận hoàn tác")).show(ctx, |ui| {
@@ -772,6 +815,45 @@ impl App {
                 }
                 if ui::button(ui, Kind::Secondary, Icon::None, lang.t("Cancel", "Huỷ bỏ"), true, false, false).clicked() {
                     self.confirm_restore = false;
+                }
+            });
+        });
+    }
+
+    /// Hộp hỏi khởi động lại sau khi đã đăng ký đổi tên lúc boot. "Restart now" chỉ bật khi đã tick xác nhận lưu công việc.
+    fn ui_restart_prompt(&mut self, ctx: &egui::Context) {
+        if !self.restart_prompt {
+            return;
+        }
+        let lang = self.lang;
+        let list = self.pending_boot.clone().map(|l| l.join(", ")).unwrap_or_default();
+        dialog(ctx, lang.t("Restart required", "Cần khởi động lại")).show(ctx, |ui| {
+            ui.label(if lang.vi() {
+                format!("Đã chuẩn bị xong: {list}. Windows phải khởi động lại để hoàn tất chuyển sang ổ đích.")
+            } else {
+                format!("Prepared: {list}. Windows must restart to finish switching to the destination drive.")
+            });
+            ui.label(RichText::new(lang.t("\"Restart now\" FORCES a restart: every open app is closed immediately and unsaved work is lost.", "\"Khởi động lại ngay\" sẽ ÉP khởi động lại: mọi ứng dụng đang mở bị đóng ngay và công việc chưa lưu sẽ mất.")).color(WARNING));
+            ui::h_line(ui);
+            let label = lang.t("I have saved all my work and sessions", "Tôi đã lưu mọi công việc và phiên làm việc");
+            ui.horizontal(|ui| {
+                ui::check_box(ui, &mut self.restart_saved, true, label);
+                ui.label(label);
+            });
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                if ui::button(ui, Kind::Danger, Icon::Power, lang.t("Restart now", "Khởi động lại ngay"), self.restart_saved, false, false).clicked() {
+                    self.restart_prompt = false;
+                    #[cfg(debug_assertions)]
+                    if self.demo {
+                        return; // demo: không bao giờ khởi động lại thật
+                    }
+                    if let Err(e) = core::restart_now() {
+                        self.shared.log(format!("✘ {e}"));
+                    }
+                }
+                if ui::button(ui, Kind::Secondary, Icon::None, lang.t("Restart later", "Để sau"), true, false, false).clicked() {
+                    self.restart_prompt = false;
                 }
             });
         });
@@ -887,6 +969,10 @@ impl eframe::App for App {
         }
         if self.was_running && !running {
             self.refresh(); // job vừa xong: cập nhật trạng thái & dung lượng
+            if self.shared.boot_ready.swap(false, Ordering::SeqCst) && !self.shared.cancel.load(Ordering::SeqCst) {
+                self.restart_prompt = true;
+                self.restart_saved = false;
+            }
         }
         self.was_running = running;
 
@@ -933,6 +1019,7 @@ impl eframe::App for App {
         });
         self.ui_confirm_delete(ctx);
         self.ui_confirm_restore(ctx);
+        self.ui_restart_prompt(ctx);
     }
 }
 
