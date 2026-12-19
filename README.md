@@ -1,10 +1,10 @@
-# NVIDIA Cache Mover
+# GPU Cache Mover
 
 **EN** · [Tiếng Việt](#tiếng-việt)
 
 Move the huge NVIDIA shader / DLSS caches off your system drive (C:) to another drive — **without breaking any app**, including apps you install later. A small native Windows GUI written in Rust.
 
-![NVIDIA Cache Mover demo](docs/demo.gif)
+![GPU Cache Mover demo](docs/demo.gif)
 
 ## Why
 
@@ -45,10 +45,10 @@ Because the original path never changes, every app — present or installed in t
 
 ## Download & first run
 
-1. Download **NVIDIA Cache Mover.exe** (or the zip) from the [latest release](https://github.com/KimiseVN/NVIDIA-Cache-Mover/releases/latest). It is a single portable file — no installer.
+1. Download **GPU Cache Mover.exe** (or the zip) from the [latest release](https://github.com/KimiseVN/NVIDIA-Cache-Mover/releases/latest). It is a single portable file — no installer.
 2. *(Optional)* verify it against `SHA256.txt` in the release:
    ```powershell
-   Get-FileHash .\NVIDIA-Cache-Mover.exe -Algorithm SHA256
+   Get-FileHash .\GPU-Cache-Mover.exe -Algorithm SHA256
    ```
 3. Run it. For the `ProgramData` folders (marked **Admin required**) press **Run as Administrator** in the app.
 
@@ -121,7 +121,7 @@ Vì đường dẫn không đổi nên mọi ứng dụng tự động dùng ổ
 
 ### Tải về & chạy lần đầu
 
-Tải **NVIDIA Cache Mover.exe** (hoặc file zip) ở [bản phát hành mới nhất](https://github.com/KimiseVN/NVIDIA-Cache-Mover/releases/latest) — 1 file chạy ngay, không cần cài đặt. Nếu Windows SmartScreen hiện *"Windows protected your PC"* (do exe chưa ký số), chọn **More info → Run anyway**. Mã nguồn mở hoàn toàn, bạn có thể tự đọc hoặc tự build.
+Tải **GPU Cache Mover.exe** (hoặc file zip) ở [bản phát hành mới nhất](https://github.com/KimiseVN/NVIDIA-Cache-Mover/releases/latest) — 1 file chạy ngay, không cần cài đặt. Nếu Windows SmartScreen hiện *"Windows protected your PC"* (do exe chưa ký số), chọn **More info → Run anyway**. Mã nguồn mở hoàn toàn, bạn có thể tự đọc hoặc tự build.
 
 ### Yêu cầu
 

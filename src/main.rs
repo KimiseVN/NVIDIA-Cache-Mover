@@ -480,7 +480,7 @@ impl App {
             ui.add_space(4.0);
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 3.0;
-                ui.label(RichText::new("NVIDIA Cache Mover").heading().color(FG));
+                ui.label(RichText::new("GPU Cache Mover").heading().color(FG));
                 ui.label(ui::muted(&format!("{}  ·  v{}", lang.t("Manage where GPU caches are stored and free up drive C:.", "Quản lý vị trí lưu cache GPU và giải phóng ổ C."), env!("CARGO_PKG_VERSION")), 14.0));
             });
             if w >= 780.0 {
@@ -871,10 +871,10 @@ impl App {
             return;
         }
         let lang = self.lang;
-        dialog(ctx, lang.t("Support NVIDIA Cache Mover", "Ủng hộ NVIDIA Cache Mover")).show(ctx, |ui| {
+        dialog(ctx, lang.t("Support GPU Cache Mover", "Ủng hộ GPU Cache Mover")).show(ctx, |ui| {
             ui.label(lang.t(
-                "NVIDIA Cache Mover is free and open source. If it saved you time or disk space, you can support its development with a voluntary donation on Ko-fi.",
-                "NVIDIA Cache Mover miễn phí và mã nguồn mở. Nếu app giúp bạn tiết kiệm thời gian hoặc dung lượng ổ đĩa, bạn có thể ủng hộ tác giả bằng một khoản donate tự nguyện trên Ko-fi.",
+                "GPU Cache Mover is free and open source. If it saved you time or disk space, you can support its development with a voluntary donation on Ko-fi.",
+                "GPU Cache Mover miễn phí và mã nguồn mở. Nếu app giúp bạn tiết kiệm thời gian hoặc dung lượng ổ đĩa, bạn có thể ủng hộ tác giả bằng một khoản donate tự nguyện trên Ko-fi.",
             ));
             ui.label(ui::muted(lang.t("Donating is optional and does not unlock anything. The page opens in your web browser.", "Donate hoàn toàn tự nguyện và không mở khoá thêm gì. Trang sẽ mở trong trình duyệt web của bạn."), 12.0));
             ui.add_space(4.0);
@@ -1082,7 +1082,7 @@ fn main() -> eframe::Result {
         viewport = viewport.with_icon(Arc::new(i.clone()));
     }
     eframe::run_native(
-        "NVIDIA Cache Mover",
+        "GPU Cache Mover",
         eframe::NativeOptions { viewport, ..Default::default() },
         Box::new(move |cc| {
             ui::setup_fonts(&cc.egui_ctx);
